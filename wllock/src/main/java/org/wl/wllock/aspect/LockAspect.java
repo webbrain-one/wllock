@@ -40,7 +40,7 @@ public class LockAspect {
      * @throws Throwable
      */
     @Around("@annotation(lockAnnotation) && args(lockValue, ..)")
-    public void aroundAction(JoinPoint joinPoint, LockGuard lockAnnotation, LockValue lockValue) throws Throwable {
+    public Object aroundAction(ProceedingJoinPoint joinPoint, LockGuard lockAnnotation, LockValue lockValue) throws Throwable {
         String key = lockSettings.getSystemName() + ":" + lockAnnotation.name() + ":" + lockValue.getKey();
         LockValue.LockDetail lockDetail = null;
         try {
@@ -48,8 +48,12 @@ public class LockAspect {
             lockValue.setLockSuccess(lockDetail.isDistributionLock());
             lockValue.setLockDetail(lockDetail);
 
-            ((ProceedingJoinPoint) joinPoint).proceed();
-
+            if (lockDetail.isDistributionLock()) {
+                return ((ProceedingJoinPoint) joinPoint).proceed();
+            } else {
+                LOGGER.info("Lock acquisition failed for key: {}, skip execution.", key);
+                return null;
+            }
         } catch (InterruptedException e) {
             LOGGER.error("get {} interupted", key);
         } finally {
